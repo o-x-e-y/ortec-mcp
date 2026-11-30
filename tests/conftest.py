@@ -21,14 +21,26 @@ def person(id_, first, last):
 
 
 def shift(id_, name, begin, end):
-    return {"Id": id_, "Name": name, "Description": "", "BeginDateTime": begin,
-            "EndDateTime": end, "ShiftDisplayCharacters": ""}
+    return {
+        "Id": id_,
+        "Name": name,
+        "Description": "",
+        "BeginDateTime": begin,
+        "EndDateTime": end,
+        "ShiftDisplayCharacters": "",
+    }
 
 
 def roster_shift(id_, duty, begin, end):
-    return {"Id": id_, "Name": None, "Status": 1, "BeginDate": begin, "EndDate": end,
-            "Duty": {"Id": 9, "Name": duty, "Department": {"Id": 1, "Name": "Centrum"}},
-            "Resource": {"Id": ME, "DisplayName": "Me, M."}}
+    return {
+        "Id": id_,
+        "Name": None,
+        "Status": 1,
+        "BeginDate": begin,
+        "EndDate": end,
+        "Duty": {"Id": 9, "Name": duty, "Department": {"Id": 1, "Name": "Centrum"}},
+        "Resource": {"Id": ME, "DisplayName": "Me, M."},
+    }
 
 
 SHIFTS = [
@@ -47,25 +59,59 @@ MYSELF = person(ME, "Me", "Myself, M.")
 
 
 def request(id_, status, requester, colleague, offered, wanted):
-    return {"Id": id_, "RequestRemark": "", "RequestEmployee": requester,
-            "ColleagueEmployee": colleague, "ShiftToSwap": offered, "ShiftWanted": wanted,
-            "Status": status, "RequestCreateTime": "2026-10-20T12:00:00+02:00"}
+    return {
+        "Id": id_,
+        "RequestRemark": "",
+        "RequestEmployee": requester,
+        "ColleagueEmployee": colleague,
+        "ShiftToSwap": offered,
+        "ShiftWanted": wanted,
+        "Status": status,
+        "RequestCreateTime": "2026-10-20T12:00:00+02:00",
+    }
 
 
 SWAPS = [
-    request(5001, "Open", ANNA, MYSELF,
-            shift(2001, "Desk", "2026-10-28T15:00:00+01:00", "2026-10-28T22:15:00+01:00"),
-            shift(1001, "Hall", "2026-10-28T14:00:00+01:00", "2026-10-28T19:30:00+01:00")),
-    request(5002, "Open", MYSELF, BOB,
-            shift(1001, "Hall", "2026-10-28T14:00:00+01:00", "2026-10-28T19:30:00+01:00"),
-            shift(2002, "Bar", "2026-10-28T19:30:00+01:00", "2026-10-28T23:15:00+01:00")),
-    request(5003, "Declined", CARL, MYSELF,
-            shift(2003, "Bar", "2026-10-29T12:00:00+01:00", "2026-10-29T18:00:00+01:00"),
-            shift(1004, "Hall", "2026-10-31T12:00:00+01:00", "2026-10-31T18:00:00+01:00")),
-    request(5004, "Open", DIRK, MYSELF,
-            shift(2004, "Hall", "2026-11-02T12:00:00+01:00", "2026-11-02T18:00:00+01:00"), None),
-    request(5005, "Open", CARL, MYSELF,
-            shift(2005, "Desk", "2026-11-02T18:00:00+01:00", "2026-11-02T22:00:00+01:00"), None),
+    request(
+        5001,
+        "Open",
+        ANNA,
+        MYSELF,
+        shift(2001, "Desk", "2026-10-28T15:00:00+01:00", "2026-10-28T22:15:00+01:00"),
+        shift(1001, "Hall", "2026-10-28T14:00:00+01:00", "2026-10-28T19:30:00+01:00"),
+    ),
+    request(
+        5002,
+        "Open",
+        MYSELF,
+        BOB,
+        shift(1001, "Hall", "2026-10-28T14:00:00+01:00", "2026-10-28T19:30:00+01:00"),
+        shift(2002, "Bar", "2026-10-28T19:30:00+01:00", "2026-10-28T23:15:00+01:00"),
+    ),
+    request(
+        5003,
+        "Declined",
+        CARL,
+        MYSELF,
+        shift(2003, "Bar", "2026-10-29T12:00:00+01:00", "2026-10-29T18:00:00+01:00"),
+        shift(1004, "Hall", "2026-10-31T12:00:00+01:00", "2026-10-31T18:00:00+01:00"),
+    ),
+    request(
+        5004,
+        "Open",
+        DIRK,
+        MYSELF,
+        shift(2004, "Hall", "2026-11-02T12:00:00+01:00", "2026-11-02T18:00:00+01:00"),
+        None,
+    ),
+    request(
+        5005,
+        "Open",
+        CARL,
+        MYSELF,
+        shift(2005, "Desk", "2026-11-02T18:00:00+01:00", "2026-11-02T22:00:00+01:00"),
+        None,
+    ),
 ]
 
 
@@ -74,50 +120,98 @@ def candidate(p, s):
 
 
 SWAP_CANDIDATES = [
-    {**shift(2001, "Desk", "2026-10-28T15:00:00+01:00", "2026-10-28T22:15:00+01:00"),
-     "IsReassignment": False,
-     "Employees": [candidate(ANNA, shift(2001, "Desk", "2026-10-28T15:00:00+01:00",
-                                         "2026-10-28T22:15:00+01:00"))]},
-    {**shift(2002, "Bar", "2026-10-28T19:30:00+01:00", "2026-10-28T23:15:00+01:00"),
-     "IsReassignment": False,
-     "Employees": [
-         candidate(BOB, shift(2002, "Bar", "2026-10-28T19:30:00+01:00",
-                              "2026-10-28T23:15:00+01:00")),
-         candidate(BEA, shift(2006, "Bar", "2026-10-28T19:30:00+01:00",
-                              "2026-10-28T23:00:00+01:00")),
-         candidate(ANNA, shift(2007, "Bar", "2026-10-28T11:00:00+01:00",
-                               "2026-10-28T14:00:00+01:00")),
-     ]},
+    {
+        **shift(2001, "Desk", "2026-10-28T15:00:00+01:00", "2026-10-28T22:15:00+01:00"),
+        "IsReassignment": False,
+        "Employees": [
+            candidate(
+                ANNA, shift(2001, "Desk", "2026-10-28T15:00:00+01:00", "2026-10-28T22:15:00+01:00")
+            )
+        ],
+    },
+    {
+        **shift(2002, "Bar", "2026-10-28T19:30:00+01:00", "2026-10-28T23:15:00+01:00"),
+        "IsReassignment": False,
+        "Employees": [
+            candidate(
+                BOB, shift(2002, "Bar", "2026-10-28T19:30:00+01:00", "2026-10-28T23:15:00+01:00")
+            ),
+            candidate(
+                BEA, shift(2006, "Bar", "2026-10-28T19:30:00+01:00", "2026-10-28T23:00:00+01:00")
+            ),
+            candidate(
+                ANNA, shift(2007, "Bar", "2026-10-28T11:00:00+01:00", "2026-10-28T14:00:00+01:00")
+            ),
+        ],
+    },
 ]
 
-REASSIGNMENT = [{"Name": "Reassignment", "IsReassignment": True,
-                 "Employees": [{**DIRK, "ShiftId": None}, {**CARL, "ShiftId": None}]}]
+REASSIGNMENT = [
+    {
+        "Name": "Reassignment",
+        "IsReassignment": True,
+        "Employees": [{**DIRK, "ShiftId": None}, {**CARL, "ShiftId": None}],
+    }
+]
+
 
 def leave(id_, status, begin, end, duration):
-    return {"id": id_, "employeeId": ME, "leaveTypeId": 8, "fromDateTime": begin,
-            "toDateTime": end, "duration": duration, "remarks": "", "_declineReason": "",
-            "_status": status}
+    return {
+        "id": id_,
+        "employeeId": ME,
+        "leaveTypeId": 8,
+        "fromDateTime": begin,
+        "toDateTime": end,
+        "duration": duration,
+        "remarks": "",
+        "_declineReason": "",
+        "_status": status,
+    }
 
 
-LEAVES = {"leaveRequests": [
-    leave(6001, "Pending", "2026-12-25T00:00:00+01:00", "2026-12-25T15:00:00+01:00",
-          "PartOfADay"),
-    leave(6002, "Approved", "2026-11-10T00:00:00+01:00", "2026-11-11T00:00:00+01:00",
-          "OneFullDay"),
-]}
+LEAVES = {
+    "leaveRequests": [
+        leave(
+            6001, "Pending", "2026-12-25T00:00:00+01:00", "2026-12-25T15:00:00+01:00", "PartOfADay"
+        ),
+        leave(
+            6002, "Approved", "2026-11-10T00:00:00+01:00", "2026-11-11T00:00:00+01:00", "OneFullDay"
+        ),
+    ]
+}
 
-WORK_PREFERENCES = {"workPreferences": [
-    {"id": 7002, "employeeId": ME, "type": "Interval", "shiftName": "",
-     "fromDateTime": "2026-11-20T16:00:00+01:00", "toDateTime": "2026-11-21T00:00:00+01:00",
-     "isWorkPreference": True, "remarks": "", "_declineReason": "", "_status": "Pending"},
-    {"id": 7001, "employeeId": ME, "type": "Interval", "shiftName": "",
-     "fromDateTime": "2026-11-01T00:00:00+01:00", "toDateTime": "2026-11-02T00:00:00+01:00",
-     "isWorkPreference": False, "remarks": "marathon", "_declineReason": "",
-     "_status": "Approved"},
-]}
+WORK_PREFERENCES = {
+    "workPreferences": [
+        {
+            "id": 7002,
+            "employeeId": ME,
+            "type": "Interval",
+            "shiftName": "",
+            "fromDateTime": "2026-11-20T16:00:00+01:00",
+            "toDateTime": "2026-11-21T00:00:00+01:00",
+            "isWorkPreference": True,
+            "remarks": "",
+            "_declineReason": "",
+            "_status": "Pending",
+        },
+        {
+            "id": 7001,
+            "employeeId": ME,
+            "type": "Interval",
+            "shiftName": "",
+            "fromDateTime": "2026-11-01T00:00:00+01:00",
+            "toDateTime": "2026-11-02T00:00:00+01:00",
+            "isWorkPreference": False,
+            "remarks": "marathon",
+            "_declineReason": "",
+            "_status": "Approved",
+        },
+    ]
+}
 
-LEAVE_TYPES = {"leaveTypes": [{"id": 8, "name": "Vakantie"},
-                              {"id": 13, "name": "Verlof tijdens ziekte"}]}
+LEAVE_TYPES = {
+    "leaveTypes": [{"id": 8, "name": "Vakantie"}, {"id": 13, "name": "Verlof tijdens ziekte"}]
+}
 
 
 class FakeSession:
@@ -154,9 +248,11 @@ class FakeSession:
                 return {"isOk": self.balance_ok, "details": "" if self.balance_ok else "op"}
             case "GET", "/api/v2/employees/100/requests/leaves":
                 return LEAVES
-            case "DELETE", ("/api/v2/employees/100/requests/leaves/6001"
-                            | "/api/v2/employees/100/requests/work-preferences/7002"
-                            | "/api/requests/swaps/5002"):
+            case "DELETE", (
+                "/api/v2/employees/100/requests/leaves/6001"
+                | "/api/v2/employees/100/requests/work-preferences/7002"
+                | "/api/requests/swaps/5002"
+            ):
                 return None
             case "GET", "/api/v2/employees/100/requests/work-preferences":
                 return WORK_PREFERENCES
@@ -164,8 +260,11 @@ class FakeSession:
                 return {**json, "id": 7003, "_declineReason": "", "_status": "Pending"}
             case "POST", "/api/requests/swaps":
                 return {"Id": 9999, "Status": "Open"}
-            case "POST", ("/api/requests/swaps/accept" | "/api/requests/swaps/decline"
-                          | "/api/v2/requests/leaves"):
+            case "POST", (
+                "/api/requests/swaps/accept"
+                | "/api/requests/swaps/decline"
+                | "/api/v2/requests/leaves"
+            ):
                 return None
         raise OrtecError(f"unexpected {method} {path}")
 

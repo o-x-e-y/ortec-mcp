@@ -46,14 +46,21 @@ class FakeTenant:
             case "GET", "workforce-ess.ortecapps.com", "/api/auth/authConfig":
                 if request.url.params["magazineId"] != "101":
                     return httpx.Response(404, json={"statusCode": 404})
-                return httpx.Response(200, json={
-                    "authorizeEndpoint": "https://login.acme.example/authorize",
-                    "clientId": "client", "audience": "https://acme/ortec.ws.essapp"})
+                return httpx.Response(
+                    200,
+                    json={
+                        "authorizeEndpoint": "https://login.acme.example/authorize",
+                        "clientId": "client",
+                        "audience": "https://acme/ortec.ws.essapp",
+                    },
+                )
             case "GET", "workforce-ess.ortecapps.com", "/api/auth/start":
                 assert request.url.params["magazine_id"] == "101"
                 return redirect(f"https://{ESS}/api/auth/login?x=1")
             case "GET", "workforce-ess.ortecapps.com", "/api/auth/login":
-                return redirect(f"https://{ESS}/auth/index.html?state={SERVER_STATE}&magazineId=101")
+                return redirect(
+                    f"https://{ESS}/auth/index.html?state={SERVER_STATE}&magazineId=101"
+                )
             case "GET", "login.acme.example", "/authorize":
                 assert f"state={SERVER_STATE}" in request.url.params["redirect_uri"]
                 return redirect("/u/login?state=ulp")
@@ -65,8 +72,10 @@ class FakeTenant:
                     return httpx.Response(400, text="Wrong email or password")
                 return redirect("/mfa/challenge" if self.mfa else "/authorize/resume?state=ulp")
             case "GET", "login.acme.example", "/authorize/resume":
-                return redirect(f"https://{ESS}/auth/callback.html?magazineId=101"
-                                f"&state={SERVER_STATE}&code=auth0code")
+                return redirect(
+                    f"https://{ESS}/auth/callback.html?magazineId=101"
+                    f"&state={SERVER_STATE}&code=auth0code"
+                )
             case "GET", "workforce-ess.ortecapps.com", "/api/auth/callback":
                 assert request.url.params["state"] == SERVER_STATE
                 return redirect(f"https://{ESS}/?state=e30=&code=appcode&magazine=101")
@@ -79,9 +88,16 @@ class FakeTenant:
                     return httpx.Response(500, json={"statusCode": 500})
                 return self._rotate({"accessToken": jwt()}, chunks=True)
             case "POST", "workforce-ess.ortecapps.com", "/api/setup-user":
-                return httpx.Response(201, json={"metadata": {
-                    "resourceId": 100, "departments": [],
-                    "contracts": [{"EmployeeContractId": 100}]}})
+                return httpx.Response(
+                    201,
+                    json={
+                        "metadata": {
+                            "resourceId": 100,
+                            "departments": [],
+                            "contracts": [{"EmployeeContractId": 100}],
+                        }
+                    },
+                )
             case "GET", "workforce-ess.ortecapps.com", "/api/v2/thing":
                 if "ess.cookie.0" not in request.headers.get("cookie", ""):
                     return httpx.Response(401, text="Unauthorized")
@@ -105,8 +121,9 @@ def creds(monkeypatch):
 
 
 def session(tmp_path, tenant, company="acme1"):
-    return Session(company, path=tmp_path / "ortec" / "session.json",
-                   transport=httpx.MockTransport(tenant))
+    return Session(
+        company, path=tmp_path / "ortec" / "session.json", transport=httpx.MockTransport(tenant)
+    )
 
 
 def test_the_company_code_is_looked_up_once(tmp_path):
@@ -153,8 +170,10 @@ def test_logs_in_and_persists_a_private_session(tmp_path):
     assert path.stat().st_mode & 0o777 == 0o600
     saved = json.loads(path.read_text())
     assert {c["name"] for c in saved["cookies"]} == {"ressRefreshToken", "ess.cookie.0"}
-    assert next(c["value"] for c in saved["cookies"]
-                if c["name"] == "ressRefreshToken") == tenant.refresh
+    assert (
+        next(c["value"] for c in saved["cookies"] if c["name"] == "ressRefreshToken")
+        == tenant.refresh
+    )
     assert "pw" not in path.read_text()
 
 

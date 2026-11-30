@@ -49,17 +49,23 @@ and $ORTEC_PASS_FILE. The session is kept in ~/.cache/ortec/session.json.
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="ortec", description="ORTEC Employee Self Service: shifts, swaps, leave and "
-                                    "work preferences.",
-        epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
+        prog="ortec",
+        description="ORTEC Employee Self Service: shifts, swaps, leave and work preferences.",
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
     def command(name, help_):
         return sub.add_parser(name, help=help_, description=help_)
 
     def span(p, days):
-        p.add_argument("start", nargs="?", metavar="FROM",
-                       help=f"default: the next {days} days; FROM alone is that one day")
+        p.add_argument(
+            "start",
+            nargs="?",
+            metavar="FROM",
+            help=f"default: the next {days} days; FROM alone is that one day",
+        )
         p.add_argument("end", nargs="?", metavar="TO")
         p.set_defaults(days=days)
 
@@ -71,15 +77,20 @@ def build_parser() -> argparse.ArgumentParser:
     span(command("swaps", "swap requests, incoming and outgoing"), actions.DEFAULT_DAYS["swaps"])
     span(command("leaves", "your leave requests"), actions.DEFAULT_DAYS["leaves"])
     command("leave-types", "the leave types you can request")
-    span(command("preferences", "your work preferences (werkvoorkeuren)"),
-         actions.DEFAULT_DAYS["preferences"])
+    span(
+        command("preferences", "your work preferences (werkvoorkeuren)"),
+        actions.DEFAULT_DAYS["preferences"],
+    )
 
     p = command("working-with", "who works with you, on days you work")
     span(p, actions.DEFAULT_DAYS["working-with"])
     p.add_argument("--json", action="store_true", help="one calendar entry per day, as JSON")
-    p.add_argument("--previous", metavar="FILE",
-                   help="JSON object of date -> an earlier --json description; colleagues "
-                        "whose time slot has vanished since are kept")
+    p.add_argument(
+        "--previous",
+        metavar="FILE",
+        help="JSON object of date -> an earlier --json description; colleagues "
+        "whose time slot has vanished since are kept",
+    )
 
     p = command("swap-candidates", "who you can swap a shift with (or give it to)")
     p.add_argument("date")
@@ -105,8 +116,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = command("leave", "request time off")
     p.add_argument("start", metavar="FROM", help="DATE, or 'DATE HH:MM' for part of a day")
-    p.add_argument("end", nargs="?", metavar="TO",
-                   help="last whole day, or 'DATE HH:MM' / HH:MM for part of a day")
+    p.add_argument(
+        "end",
+        nargs="?",
+        metavar="TO",
+        help="last whole day, or 'DATE HH:MM' / HH:MM for part of a day",
+    )
     p.add_argument("--type", dest="leave_type", help="leave type name or id (default: the first)")
     p.add_argument("-m", "--remark", default="")
     confirm(p)
@@ -120,17 +135,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--id", type=int, help="the request id, if several match")
     confirm(p)
 
-    p = command("preference","enter a work preference (werkvoorkeur): when you do or "
-                              "don't want to work")
+    p = command(
+        "preference", "enter a work preference (werkvoorkeur): when you do or don't want to work"
+    )
     p.add_argument("start", metavar="FROM", help="DATE, or 'DATE HH:MM' for part of a day")
-    p.add_argument("end", nargs="?", metavar="TO",
-                   help="last whole day, or 'DATE HH:MM' / HH:MM for part of a day "
-                        "(00:00 is the end of that day)")
+    p.add_argument(
+        "end",
+        nargs="?",
+        metavar="TO",
+        help="last whole day, or 'DATE HH:MM' / HH:MM for part of a day "
+        "(00:00 is the end of that day)",
+    )
     want = p.add_mutually_exclusive_group(required=True)
-    want.add_argument("--off", dest="work", action="store_false",
-                      help="ik wil niet werken: you'd rather not work then")
-    want.add_argument("--work", dest="work", action="store_true",
-                      help="ik wil werken: you'd like to work then")
+    want.add_argument(
+        "--off",
+        dest="work",
+        action="store_false",
+        help="ik wil niet werken: you'd rather not work then",
+    )
+    want.add_argument(
+        "--work", dest="work", action="store_true", help="ik wil werken: you'd like to work then"
+    )
     p.add_argument("-m", "--remark", default="")
     confirm(p)
 
@@ -154,8 +179,9 @@ def run(args, session: Session) -> str:
     match args.command:
         case "login":
             session.forget()
-            return (f"Logged in. Employee id {session.employee_id}, "
-                    f"contracts {session.contract_ids}.")
+            return (
+                f"Logged in. Employee id {session.employee_id}, contracts {session.contract_ids}."
+            )
         case "shifts":
             start, end = dates.span(args.start, args.end, args.days)
             return render.shifts(actions.shifts(session, start, end), start, end)
@@ -169,8 +195,9 @@ def run(args, session: Session) -> str:
             return render.leave_types(actions.leave_types(session))
         case "preferences":
             start, end = dates.span(args.start, args.end, args.days)
-            return render.work_preferences(actions.work_preferences(session, start, end),
-                                           start, end)
+            return render.work_preferences(
+                actions.work_preferences(session, start, end), start, end
+            )
         case "working-with":
             start, end = dates.span(args.start, args.end, args.days, first=dates.tomorrow())
             found = actions.working_with(session, start, end)
@@ -182,37 +209,79 @@ def run(args, session: Session) -> str:
         case "swap-candidates":
             day = dates.parse_date(args.date)
             their_day = dates.parse_date(args.their_date) if args.their_date else None
-            found = actions.swap_candidates(session, day, give_away=args.give_away,
-                                            their_day=their_day, shift=args.shift)
+            found = actions.swap_candidates(
+                session, day, give_away=args.give_away, their_day=their_day, shift=args.shift
+            )
             return render.swap_candidates(found, day, args.give_away)
         case "swap-request":
-            return render.write(actions.request_swap(
-                session, dates.parse_date(args.date), args.colleague, shift=args.shift,
-                their_shift=args.their_shift,
-                their_day=dates.parse_date(args.their_date) if args.their_date else None,
-                give_away=args.give_away, remark=args.remark, confirm=args.yes), "run it again with --yes")
+            return render.write(
+                actions.request_swap(
+                    session,
+                    dates.parse_date(args.date),
+                    args.colleague,
+                    shift=args.shift,
+                    their_shift=args.their_shift,
+                    their_day=dates.parse_date(args.their_date) if args.their_date else None,
+                    give_away=args.give_away,
+                    remark=args.remark,
+                    confirm=args.yes,
+                ),
+                "run it again with --yes",
+            )
         case "swap-accept" | "swap-decline":
-            return render.write(actions.respond_swap(
-                session, dates.parse_date(args.date) if args.date else None,
-                request_id=args.id, decline=args.command == "swap-decline", confirm=args.yes), "run it again with --yes")
+            return render.write(
+                actions.respond_swap(
+                    session,
+                    dates.parse_date(args.date) if args.date else None,
+                    request_id=args.id,
+                    decline=args.command == "swap-decline",
+                    confirm=args.yes,
+                ),
+                "run it again with --yes",
+            )
         case "leave":
-            return render.write(actions.request_leave(
-                session, args.start, args.end, leave_type=args.leave_type, remark=args.remark,
-                confirm=args.yes), "run it again with --yes")
+            return render.write(
+                actions.request_leave(
+                    session,
+                    args.start,
+                    args.end,
+                    leave_type=args.leave_type,
+                    remark=args.remark,
+                    confirm=args.yes,
+                ),
+                "run it again with --yes",
+            )
         case "leave-cancel":
-            return render.write(actions.cancel_leave(session, args.id, confirm=args.yes),
-                                "run it again with --yes")
+            return render.write(
+                actions.cancel_leave(session, args.id, confirm=args.yes), "run it again with --yes"
+            )
         case "preference-cancel":
-            return render.write(actions.cancel_preference(session, args.id, confirm=args.yes),
-                                "run it again with --yes")
+            return render.write(
+                actions.cancel_preference(session, args.id, confirm=args.yes),
+                "run it again with --yes",
+            )
         case "swap-cancel":
-            return render.write(actions.cancel_swap(
-                session, dates.parse_date(args.date) if args.date else None,
-                request_id=args.id, confirm=args.yes), "run it again with --yes")
+            return render.write(
+                actions.cancel_swap(
+                    session,
+                    dates.parse_date(args.date) if args.date else None,
+                    request_id=args.id,
+                    confirm=args.yes,
+                ),
+                "run it again with --yes",
+            )
         case "preference":
-            return render.write(actions.request_work_preference(
-                session, args.start, args.end, work=args.work, remark=args.remark,
-                confirm=args.yes), "run it again with --yes")
+            return render.write(
+                actions.request_work_preference(
+                    session,
+                    args.start,
+                    args.end,
+                    work=args.work,
+                    remark=args.remark,
+                    confirm=args.yes,
+                ),
+                "run it again with --yes",
+            )
 
 
 def main(argv=None, session: Session | None = None) -> int:

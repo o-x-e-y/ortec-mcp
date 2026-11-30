@@ -18,8 +18,11 @@ def test_display_names():
 def test_shifts_filters_to_the_local_days_and_queries_an_exclusive_end(fake):
     found = actions.shifts(fake, dt.date(2026, 10, 30))
     assert [s.id for s in found] == [1002, 1003]
-    assert fake.calls[0][2] == {"fromDate": "2026-10-30", "untilDate": "2026-10-31",
-                                "resourceId": 100}
+    assert fake.calls[0][2] == {
+        "fromDate": "2026-10-30",
+        "untilDate": "2026-10-31",
+        "resourceId": 100,
+    }
 
 
 def test_swap_requests_split_on_who_asked(fake):
@@ -67,17 +70,24 @@ def test_decline_uses_its_own_endpoint(fake):
 
 def test_swap_request_body_for_a_swap(fake):
     write = actions.request_swap(fake, OCT28, "bob")
-    assert write.body == {"ShiftIdToSwap": 1001, "ColleagueEmployeeId": 201,
-                          "RequestRemark": "", "ShiftIdWanted": 2002}
+    assert write.body == {
+        "ShiftIdToSwap": 1001,
+        "ColleagueEmployeeId": 201,
+        "RequestRemark": "",
+        "ShiftIdWanted": 2002,
+    }
     assert fake.posts() == []
 
 
 def test_swap_request_body_for_a_give_away_has_no_wanted_shift(fake):
-    write = actions.request_swap(fake, OCT28, "dirk", give_away=True, remark="ziek",
-                                 confirm=True)
-    assert fake.posts() == [("POST", "/api/requests/swaps",
-                             {"ShiftIdToSwap": 1001, "ColleagueEmployeeId": 204,
-                              "RequestRemark": "ziek"})]
+    write = actions.request_swap(fake, OCT28, "dirk", give_away=True, remark="ziek", confirm=True)
+    assert fake.posts() == [
+        (
+            "POST",
+            "/api/requests/swaps",
+            {"ShiftIdToSwap": 1001, "ColleagueEmployeeId": 204, "RequestRemark": "ziek"},
+        )
+    ]
     assert write.sent
 
 
@@ -115,8 +125,10 @@ def test_leave_preview_sends_nothing(fake):
 
 def test_leave_checks_the_balance_before_creating(fake):
     actions.request_leave(fake, "2026-11-10", leave_type="ziekte", confirm=True)
-    assert [c[1] for c in fake.posts()] == ["/api/v2/requests/leaves/check-balance",
-                                            "/api/v2/requests/leaves"]
+    assert [c[1] for c in fake.posts()] == [
+        "/api/v2/requests/leaves/check-balance",
+        "/api/v2/requests/leaves",
+    ]
     assert fake.posts()[1][2]["leaveTypeId"] == 13
 
 
@@ -137,11 +149,14 @@ def test_leave_cancel_previews_then_deletes(fake):
     assert fake.posts() == [("DELETE", "/api/v2/employees/100/requests/leaves/6001", None)]
 
 
-@pytest.mark.parametrize(("cancel", "wanted", "error"), [
-    (actions.cancel_leave, 6002, "leave request 6002 is Approved"),
-    (actions.cancel_leave, 6999, "no leave request 6999"),
-    (actions.cancel_preference, 7001, "work preference 7001 is Approved"),
-])
+@pytest.mark.parametrize(
+    ("cancel", "wanted", "error"),
+    [
+        (actions.cancel_leave, 6002, "leave request 6002 is Approved"),
+        (actions.cancel_leave, 6999, "no leave request 6999"),
+        (actions.cancel_preference, 7001, "work preference 7001 is Approved"),
+    ],
+)
 def test_cancel_refuses_what_a_planner_handled(fake, cancel, wanted, error):
     with pytest.raises(OrtecError, match=error):
         cancel(fake, wanted, confirm=True)
@@ -150,10 +165,12 @@ def test_cancel_refuses_what_a_planner_handled(fake, cancel, wanted, error):
 
 def test_preference_cancel(fake):
     write = actions.cancel_preference(fake, 7002, confirm=True)
-    assert write.summary == [("Cancel work preference 7002: Want to work: "
-                             "Fri 2026-11-20 16:00 – 24:00")]
+    assert write.summary == [
+        ("Cancel work preference 7002: Want to work: Fri 2026-11-20 16:00 – 24:00")
+    ]
     assert fake.posts() == [
-        ("DELETE", "/api/v2/employees/100/requests/work-preferences/7002", None)]
+        ("DELETE", "/api/v2/employees/100/requests/work-preferences/7002", None)
+    ]
 
 
 def test_swap_cancel_only_takes_back_an_open_request_you_sent(fake):
@@ -168,20 +185,35 @@ def test_swap_cancel_only_takes_back_an_open_request_you_sent(fake):
 def test_preference_preview_sends_nothing(fake):
     write = actions.request_work_preference(fake, "2026-12-26 16:00", "00:00", work=False)
     assert fake.posts() == [] and not write.sent
-    assert write.body == {"employeeId": 100, "type": "Interval",
-                          "fromDateTime": "2026-12-26T16:00:00+01:00",
-                          "toDateTime": "2026-12-27T00:00:00+01:00",
-                          "remarks": "", "isWorkPreference": False}
+    assert write.body == {
+        "employeeId": 100,
+        "type": "Interval",
+        "fromDateTime": "2026-12-26T16:00:00+01:00",
+        "toDateTime": "2026-12-27T00:00:00+01:00",
+        "remarks": "",
+        "isWorkPreference": False,
+    }
     assert write.summary == ["Don't want to work: Sat 2026-12-26 16:00 – 24:00"]
 
 
 def test_preference_sends_with_confirm(fake):
-    write = actions.request_work_preference(fake, "2026-12-25", work=True, remark="kerst",
-                                            confirm=True)
-    assert fake.posts() == [("POST", "/api/v2/requests/work-preferences", {
-        "employeeId": 100, "type": "Interval", "fromDateTime": "2026-12-25T00:00:00+01:00",
-        "toDateTime": "2026-12-26T00:00:00+01:00", "remarks": "kerst",
-        "isWorkPreference": True})]
+    write = actions.request_work_preference(
+        fake, "2026-12-25", work=True, remark="kerst", confirm=True
+    )
+    assert fake.posts() == [
+        (
+            "POST",
+            "/api/v2/requests/work-preferences",
+            {
+                "employeeId": 100,
+                "type": "Interval",
+                "fromDateTime": "2026-12-25T00:00:00+01:00",
+                "toDateTime": "2026-12-26T00:00:00+01:00",
+                "remarks": "kerst",
+                "isWorkPreference": True,
+            },
+        )
+    ]
     assert write.after == ["Preference 7003 is Pending."]
 
 
@@ -189,8 +221,10 @@ def test_preferences_are_listed_in_order(fake):
     from ortec import render
 
     found = actions.work_preferences(fake, dt.date(2026, 11, 1), dt.date(2026, 11, 30))
-    assert fake.calls[-1][2] == {"from": "2026-11-01T00:00:00+01:00",
-                                 "until": "2026-12-01T00:00:00+01:00"}
+    assert fake.calls[-1][2] == {
+        "from": "2026-11-01T00:00:00+01:00",
+        "until": "2026-12-01T00:00:00+01:00",
+    }
     out = render.work_preferences(found, dt.date(2026, 11, 1), dt.date(2026, 11, 30))
     assert out.splitlines()[2:] == [
         "- **7001** Don't want to work: Sun 2026-11-01, whole day — Approved",
@@ -199,34 +233,61 @@ def test_preferences_are_listed_in_order(fake):
     ]
 
 
-@pytest.mark.parametrize(("start", "end", "expected"), [
-    ("2026-11-10", None,
-     ("2026-11-10T00:00:00+01:00", "2026-11-11T00:00:00+01:00", "OneFullDay")),
-    ("2026-11-10", "2026-11-10",
-     ("2026-11-10T00:00:00+01:00", "2026-11-11T00:00:00+01:00", "OneFullDay")),
-    ("2026-11-10", "2026-11-12",
-     ("2026-11-10T00:00:00+01:00", "2026-11-13T00:00:00+01:00", "MultipleDays")),
-    ("2026-11-10 14:00", "18:00",
-     ("2026-11-10T14:00:00+01:00", "2026-11-10T18:00:00+01:00", "PartOfADay")),
-    ("2026-11-10T22:00", "2026-11-11 02:00",
-     ("2026-11-10T22:00:00+01:00", "2026-11-11T02:00:00+01:00", "PartOfADay")),
-    ("2026-11-10 22:00", "02:00",
-     ("2026-11-10T22:00:00+01:00", "2026-11-11T02:00:00+01:00", "PartOfADay")),
-    # Clocks go back on 2026-10-25: the day starts at +02:00 and ends at +01:00.
-    ("2026-10-25", None,
-     ("2026-10-25T00:00:00+02:00", "2026-10-26T00:00:00+01:00", "OneFullDay")),
-])
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        (
+            "2026-11-10",
+            None,
+            ("2026-11-10T00:00:00+01:00", "2026-11-11T00:00:00+01:00", "OneFullDay"),
+        ),
+        (
+            "2026-11-10",
+            "2026-11-10",
+            ("2026-11-10T00:00:00+01:00", "2026-11-11T00:00:00+01:00", "OneFullDay"),
+        ),
+        (
+            "2026-11-10",
+            "2026-11-12",
+            ("2026-11-10T00:00:00+01:00", "2026-11-13T00:00:00+01:00", "MultipleDays"),
+        ),
+        (
+            "2026-11-10 14:00",
+            "18:00",
+            ("2026-11-10T14:00:00+01:00", "2026-11-10T18:00:00+01:00", "PartOfADay"),
+        ),
+        (
+            "2026-11-10T22:00",
+            "2026-11-11 02:00",
+            ("2026-11-10T22:00:00+01:00", "2026-11-11T02:00:00+01:00", "PartOfADay"),
+        ),
+        (
+            "2026-11-10 22:00",
+            "02:00",
+            ("2026-11-10T22:00:00+01:00", "2026-11-11T02:00:00+01:00", "PartOfADay"),
+        ),
+        # Clocks go back on 2026-10-25: the day starts at +02:00 and ends at +01:00.
+        (
+            "2026-10-25",
+            None,
+            ("2026-10-25T00:00:00+02:00", "2026-10-26T00:00:00+01:00", "OneFullDay"),
+        ),
+    ],
+)
 def test_leave_period(start, end, expected):
     begin, finish, duration = actions.leave_period(start, end)
     assert (begin.isoformat(), finish.isoformat(), duration) == expected
 
 
-@pytest.mark.parametrize(("start", "end", "error"), [
-    ("2026-11-10 14:00", "2026-11-11", "both ends"),
-    ("2026-11-12", "2026-11-10", "ends before"),
-    ("2026-11-10 14:00", "2026-11-12 10:00", "within 24 hours"),
-    ("10-11-2026", None, "bad date"),
-])
+@pytest.mark.parametrize(
+    ("start", "end", "error"),
+    [
+        ("2026-11-10 14:00", "2026-11-11", "both ends"),
+        ("2026-11-12", "2026-11-10", "ends before"),
+        ("2026-11-10 14:00", "2026-11-12 10:00", "within 24 hours"),
+        ("10-11-2026", None, "bad date"),
+    ],
+)
 def test_leave_period_rejects(start, end, error):
     with pytest.raises(OrtecError, match=error):
         actions.leave_period(start, end)
@@ -246,32 +307,38 @@ def test_spans():
     assert dates.span("2026-10-28", "2026-10-30", 13) == (OCT28, dt.date(2026, 10, 30))
 
 
-@pytest.mark.parametrize(("value", "today", "expected"), [
-    ("2026-09-13", "2026-10-05", "2026-09-13"),
-    ("vandaag", "2026-10-05", "2026-10-05"),
-    ("Morgen", "2026-10-05", "2026-10-06"),
-    ("+5", "2026-10-05", "2026-10-10"),
-    ("20", "2026-10-05", "2026-10-20"),
-    ("5", "2026-10-05", "2026-10-05"),
-    ("08", "2026-10-19", "2026-11-08"),
-    ("3", "2026-12-19", "2027-01-03"),
-    ("11-01", "2026-10-05", "2026-11-01"),
-    ("10-05", "2026-10-05", "2026-10-05"),
-    ("01-15", "2026-11-20", "2027-01-15"),
-    ("1-5", "2026-11-20", "2027-01-05"),
-])
+@pytest.mark.parametrize(
+    ("value", "today", "expected"),
+    [
+        ("2026-09-13", "2026-10-05", "2026-09-13"),
+        ("vandaag", "2026-10-05", "2026-10-05"),
+        ("Morgen", "2026-10-05", "2026-10-06"),
+        ("+5", "2026-10-05", "2026-10-10"),
+        ("20", "2026-10-05", "2026-10-20"),
+        ("5", "2026-10-05", "2026-10-05"),
+        ("08", "2026-10-19", "2026-11-08"),
+        ("3", "2026-12-19", "2027-01-03"),
+        ("11-01", "2026-10-05", "2026-11-01"),
+        ("10-05", "2026-10-05", "2026-10-05"),
+        ("01-15", "2026-11-20", "2027-01-15"),
+        ("1-5", "2026-11-20", "2027-01-05"),
+    ],
+)
 def test_short_and_relative_dates(value, today, expected):
     from ortec import dates
 
     assert dates.parse_date(value, now=dt.date.fromisoformat(today)).isoformat() == expected
 
 
-@pytest.mark.parametrize(("value", "today", "hint"), [
-    ("31", "2026-11-05", None),
-    ("02-30", "2026-01-01", None),
-    ("31-10", "2026-10-05", "did you mean 2026-10-31?"),
-    ("13-09-2026", "2026-10-05", "did you mean 2026-09-13?"),
-])
+@pytest.mark.parametrize(
+    ("value", "today", "hint"),
+    [
+        ("31", "2026-11-05", None),
+        ("02-30", "2026-01-01", None),
+        ("31-10", "2026-10-05", "did you mean 2026-10-31?"),
+        ("13-09-2026", "2026-10-05", "did you mean 2026-09-13?"),
+    ],
+)
 def test_impossible_dates_are_rejected(value, today, hint):
     from ortec import dates
 
@@ -283,7 +350,10 @@ def test_impossible_dates_are_rejected(value, today, hint):
 def test_short_dates_take_a_time():
     begin, finish, duration = actions.leave_period("+1 14:00", "18:00", now=OCT28)
     assert (begin.isoformat(), finish.isoformat(), duration) == (
-        "2026-10-29T14:00:00+01:00", "2026-10-29T18:00:00+01:00", "PartOfADay")
+        "2026-10-29T14:00:00+01:00",
+        "2026-10-29T18:00:00+01:00",
+        "PartOfADay",
+    )
     assert actions.leave_period("30", "11-02", now=OCT28)[2] == "MultipleDays"
 
 
@@ -311,8 +381,11 @@ def test_working_with_lists_colleagues_on_that_day(fake, oct27):
     [day] = actions.working_with(fake, OCT28, pause=0)
     assert [m.id for m in day.mine] == [1001]
     assert [(c.person.name, c.shift.id) for c in day.colleagues] == [
-        ("Anna van den Berg", 2007), ("Anna van den Berg", 2001),
-        ("Bea Smits", 2006), ("Bob Smit", 2002)]
+        ("Anna van den Berg", 2007),
+        ("Anna van den Berg", 2001),
+        ("Bea Smits", 2006),
+        ("Bob Smit", 2002),
+    ]
 
 
 def test_an_open_outgoing_request_marks_the_day_incomplete(fake, oct27):
@@ -345,7 +418,9 @@ def test_working_with_json_is_ready_for_a_calendar(fake, oct27):
     assert day["date"] == "2026-10-28" and day["incomplete"]
     assert day["title"] == "Working with Anna, Bea, Bob"
     assert day["description"].splitlines()[:2] == [
-        "Your shift: Hall 14:00–19:30", "11:00–14:00 Bar: Anna van den Berg"]
+        "Your shift: Hall 14:00–19:30",
+        "11:00–14:00 Bar: Anna van den Berg",
+    ]
     assert day["description"].endswith("ortec working-with · updated 2026-10-27 21:05")
     assert out["marker"] in day["description"]
 
@@ -357,8 +432,12 @@ def test_a_request_awaiting_approval_still_marks_the_day_incomplete(fake, oct27)
 
 
 def test_shift_names_are_trimmed():
-    raw = {"Id": 1, "Name": "Late shift ", "BeginDateTime": "2026-10-30T18:30:00+01:00",
-           "EndDateTime": "2026-10-30T23:30:00+01:00"}
+    raw = {
+        "Id": 1,
+        "Name": "Late shift ",
+        "BeginDateTime": "2026-10-30T18:30:00+01:00",
+        "EndDateTime": "2026-10-30T23:30:00+01:00",
+    }
     assert actions.Shift.parse(raw).name == "Late shift"
 
 
@@ -373,13 +452,15 @@ ortec working-with · updated 2026-10-26 23:39"""
 
 
 def test_carry_over_matches_by_time_slot(fake, oct27):
-    [day] = actions.carry_over(actions.working_with(fake, OCT28, pause=0),
-                               {"2026-10-28": PREVIOUS_28})
+    [day] = actions.carry_over(
+        actions.working_with(fake, OCT28, pause=0), {"2026-10-28": PREVIOUS_28}
+    )
     # Desk 15:00–22:15 now has Anna: that was a swap, Tess goes. The user's own
     # slot is never kept. Vanished slots stay, with when they were last seen.
     assert [(k.name, k.slot, k.last_seen.isoformat()) for k in day.kept] == [
         ("Fenna Visser", ("19:30", "23:15", "Hall"), "2026-10-26"),
-        ("Kim Bos", ("08:00", "12:00", "Bar"), "2026-10-20")]
+        ("Kim Bos", ("08:00", "12:00", "Bar"), "2026-10-20"),
+    ]
 
 
 def test_kept_colleagues_are_written_back_and_read_again(fake, oct27):
@@ -387,16 +468,18 @@ def test_kept_colleagues_are_written_back_and_read_again(fake, oct27):
 
     from ortec import render
 
-    found = actions.carry_over(actions.working_with(fake, OCT28, pause=0),
-                               {"2026-10-28": PREVIOUS_28})
+    found = actions.carry_over(
+        actions.working_with(fake, OCT28, pause=0), {"2026-10-28": PREVIOUS_28}
+    )
     [day] = json.loads(render.working_with_json(found, dt.datetime(2026, 10, 27, 23, 39)))["days"]
     assert day["title"] == "Working with Kim, Anna, Bea, Bob, Fenna"
     lines = day["description"].splitlines()
     assert lines[1] == "08:00–12:00 Bar: Kim Bos (last seen 2026-10-20)"
     assert "19:30–23:15 Hall: Fenna Visser (last seen 2026-10-26)" in lines
     # A second run reads its own output back without losing anything.
-    again = actions.carry_over(actions.working_with(fake, OCT28, pause=0),
-                               {"2026-10-28": day["description"]})
+    again = actions.carry_over(
+        actions.working_with(fake, OCT28, pause=0), {"2026-10-28": day["description"]}
+    )
     assert [k.name for k in again[0].kept] == ["Kim Bos", "Fenna Visser"]
 
 

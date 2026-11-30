@@ -66,8 +66,15 @@ def test_mcp_errors_reach_the_model(tools):
 def test_mcp_write_tools_are_marked_destructive():
     tools = {t.name: t for t in asyncio.run(server.server.list_tools())}
     writes = {name for name, t in tools.items() if not t.annotations.read_only_hint}
-    assert writes == {"request_swap", "respond_to_swap", "cancel_swap", "request_leave",
-                      "cancel_leave", "request_work_preference", "cancel_work_preference"}
+    assert writes == {
+        "request_swap",
+        "respond_to_swap",
+        "cancel_swap",
+        "request_leave",
+        "cancel_leave",
+        "request_work_preference",
+        "cancel_work_preference",
+    }
     assert all(tools[name].annotations.destructive_hint for name in writes)
 
 
@@ -76,8 +83,14 @@ def test_cli_rejects_an_unreadable_previous_file(fake, capsys, tmp_path, monkeyp
 
     monkeypatch.setattr(dates, "today", lambda: dates.dt.date(2026, 10, 27))
     (tmp_path / "prev.json").write_text("[]")
-    assert cli.main(["working-with", "2026-10-28", "--previous", str(tmp_path / "prev.json")],
-                    session=fake) == 1
+    assert (
+        cli.main(
+            ["working-with", "2026-10-28", "--previous", str(tmp_path / "prev.json")], session=fake
+        )
+        == 1
+    )
     assert "expected a JSON object" in capsys.readouterr().err
-    assert cli.main(["working-with", "2026-10-28", "--previous", str(tmp_path / "nope")],
-                    session=fake) == 1
+    assert (
+        cli.main(["working-with", "2026-10-28", "--previous", str(tmp_path / "nope")], session=fake)
+        == 1
+    )
