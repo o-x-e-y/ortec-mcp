@@ -111,8 +111,12 @@ def display_name(first: str | None, last: str | None) -> str:
 
 def shifts(s: Session, start: dt.date, end: dt.date | None = None) -> list[Shift]:
     end = end or start
-    raw = s.get("/api/shifts", fromDate=start.isoformat(),
-                untilDate=(end + dt.timedelta(days=1)).isoformat(), resourceId=s.employee_id)
+    raw = s.get(
+        "/api/shifts",
+        fromDate=start.isoformat(),
+        untilDate=(end + dt.timedelta(days=1)).isoformat(),
+        resourceId=s.employee_id,
+    )
     found = [Shift.parse(r) for r in raw]
     return sorted((x for x in found if start <= x.begin.date() <= end), key=lambda x: x.begin)
 
@@ -120,8 +124,11 @@ def shifts(s: Session, start: dt.date, end: dt.date | None = None) -> list[Shift
 def swap_requests(s: Session, start: dt.date, end: dt.date | None = None) -> list[SwapRequest]:
     end = end or start
     # The server matches either shift's date, and untilDate is exclusive.
-    raw = s.get(f"/api/requests/{s.employee_id}/swaps", fromDate=start.isoformat(),
-                untilDate=(end + dt.timedelta(days=1)).isoformat())
+    raw = s.get(
+        f"/api/requests/{s.employee_id}/swaps",
+        fromDate=start.isoformat(),
+        untilDate=(end + dt.timedelta(days=1)).isoformat(),
+    )
     mine = set(s.contract_ids)
     requests = [
         SwapRequest(
@@ -139,33 +146,41 @@ def swap_requests(s: Session, start: dt.date, end: dt.date | None = None) -> lis
     return sorted(requests, key=lambda r: min(x.begin for x in (r.offered, r.wanted) if x))
 
 
-def swap_candidates(s: Session, day: dt.date, *, give_away: bool = False,
-                    their_day: dt.date | None = None,
-                    shift: str | None = None) -> list[tuple[Shift, list[Candidate]]]:
+def swap_candidates(
+    s: Session,
+    day: dt.date,
+    *,
+    give_away: bool = False,
+    their_day: dt.date | None = None,
+    shift: str | None = None,
+) -> list[tuple[Shift, list[Candidate]]]:
     mine = shifts(s, day)
     if shift:
         mine = [_pick_shift(mine, shift, day)]
     return [(m, _candidates(s, m, give_away, their_day)) for m in mine]
 
 
-def _candidates(s: Session, mine: Shift, give_away: bool,
-                their_day: dt.date | None) -> list[Candidate]:
+def _candidates(
+    s: Session, mine: Shift, give_away: bool, their_day: dt.date | None
+) -> list[Candidate]:
     params = {"type": "Reassignment" if give_away else "Swap"}
     if their_day and their_day != mine.begin.date():
         params["date"] = their_day.isoformat()
     groups = s.get(f"/api/shifts/{mine.id}/swap-candidates", **params)
     found = [
-        Candidate(Person.parse(employee),
-                  None if group.get("IsReassignment")
-                  else Shift.parse(employee.get("Shift") or group))
+        Candidate(
+            Person.parse(employee),
+            None if group.get("IsReassignment") else Shift.parse(employee.get("Shift") or group),
+        )
         for group in groups
         for employee in group["Employees"]
     ]
     return sorted(found, key=lambda c: (c.shift.begin if c.shift else mine.begin, c.person.name))
 
 
-def working_with(s: Session, start: dt.date, end: dt.date | None = None, *,
-                 pause: float = 0.5) -> list[WorkingDay]:
+def working_with(
+    s: Session, start: dt.date, end: dt.date | None = None, *, pause: float = 0.5
+) -> list[WorkingDay]:
     """Who works on the days the user works, as far as the swap screen shows it.
 
     Only days the user has a shift on: the candidates for their own shift are
@@ -176,14 +191,21 @@ def working_with(s: Session, start: dt.date, end: dt.date | None = None, *,
     """
     end = end or start
     if start <= dates.today():
-        raise OrtecError("working-with only looks at tomorrow and later: from midnight "
-                         "a day's shifts are realised and can no longer be swapped")
+        raise OrtecError(
+            "working-with only looks at tomorrow and later: from midnight "
+            "a day's shifts are realised and can no longer be swapped"
+        )
     mine = shifts(s, start, end)
     if not mine:
-        raise OrtecError(f"you have no shift on {render.span(start, end)}; "
-                         "working-with only looks at days you work")
-    pending = {r.offered.id for r in swap_requests(s, start, end)
-               if not r.incoming and r.status in ("Open", "Processing") and r.offered}
+        raise OrtecError(
+            f"you have no shift on {render.span(start, end)}; "
+            "working-with only looks at days you work"
+        )
+    pending = {
+        r.offered.id
+        for r in swap_requests(s, start, end)
+        if not r.incoming and r.status in ("Open", "Processing") and r.offered
+    }
     found, calls = [], 0
     for day in sorted({m.begin.date() for m in mine}):
         today_mine = [m for m in mine if m.begin.date() == day]
@@ -225,33 +247,51 @@ def _slot(shift: Shift) -> tuple[str, str, str]:
     return f"{shift.begin:%H:%M}", f"{shift.end:%H:%M}", shift.name
 
 
-def request_swap(s: Session, day: dt.date, colleague: str, *, shift: str | None = None,
-                 their_shift: str | None = None, their_day: dt.date | None = None,
-                 give_away: bool = False, remark: str = "", confirm: bool = False) -> Write:
+def request_swap(
+    s: Session,
+    day: dt.date,
+    colleague: str,
+    *,
+    shift: str | None = None,
+    their_shift: str | None = None,
+    their_day: dt.date | None = None,
+    give_away: bool = False,
+    remark: str = "",
+    confirm: bool = False,
+) -> Write:
     mine = _pick_shift(shifts(s, day), shift, day)
     pool = _candidates(s, mine, give_away, their_day)
     matches = [c for c in pool if _matches_person(c.person, colleague)]
     if not matches:
         kind = "take over" if give_away else "swap"
-        raise OrtecError(f"no colleague matching {colleague!r} can {kind} your "
-                         f"{render.shift_line(mine)}; run swap-candidates to see who can")
+        raise OrtecError(
+            f"no colleague matching {colleague!r} can {kind} your "
+            f"{render.shift_line(mine)}; run swap-candidates to see who can"
+        )
     if their_shift:
         matches = [c for c in matches if c.shift and _matches_shift(c.shift, their_shift)]
         if not matches:
             raise OrtecError(f"{colleague!r} has no shift matching {their_shift!r}")
     if len(matches) > 1:
         options = "\n".join(f"  - {render.candidate_line(c)}" for c in matches)
-        raise OrtecError(f"{colleague!r} is ambiguous; narrow it down with the colleague id "
-                         f"or their shift (id or start time):\n{options}")
+        raise OrtecError(
+            f"{colleague!r} is ambiguous; narrow it down with the colleague id "
+            f"or their shift (id or start time):\n{options}"
+        )
     chosen = matches[0]
 
-    body = {"ShiftIdToSwap": mine.id, "ColleagueEmployeeId": chosen.person.id,
-            "RequestRemark": remark}
+    body = {
+        "ShiftIdToSwap": mine.id,
+        "ColleagueEmployeeId": chosen.person.id,
+        "RequestRemark": remark,
+    }
     if chosen.shift:
         body["ShiftIdWanted"] = chosen.shift.id
     summary = [f"Your shift: {render.shift_line(mine)}"]
     if chosen.shift:
-        summary.append(f"Swap with {chosen.person.name} for their {render.shift_line(chosen.shift)}")
+        summary.append(
+            f"Swap with {chosen.person.name} for their {render.shift_line(chosen.shift)}"
+        )
     else:
         summary.append(f"Give it away to {chosen.person.name} (you get no shift back)")
     if remark:
@@ -259,15 +299,24 @@ def request_swap(s: Session, day: dt.date, colleague: str, *, shift: str | None 
     return _send(s, Write(summary, "POST", "/api/requests/swaps", body), confirm)
 
 
-def respond_swap(s: Session, day: dt.date | None = None, *, request_id: int | None = None,
-                 decline: bool = False, confirm: bool = False) -> Write:
+def respond_swap(
+    s: Session,
+    day: dt.date | None = None,
+    *,
+    request_id: int | None = None,
+    decline: bool = False,
+    confirm: bool = False,
+) -> Write:
     request = _open_request(s, day, request_id, incoming=True)
     verb = "Decline" if decline else "Accept"
     summary = [f"{verb} swap request {request.id} from {request.requester.name}"]
     if request.offered:
         summary.append(f"You get: {render.shift_line(request.offered)}")
-    summary.append(f"You give: {render.shift_line(request.wanted)}" if request.wanted
-                   else "You give: nothing (they are giving their shift away)")
+    summary.append(
+        f"You give: {render.shift_line(request.wanted)}"
+        if request.wanted
+        else "You give: nothing (they are giving their shift away)"
+    )
     if request.remark:
         summary.append(f"Their remark: {request.remark}")
     if not decline:
@@ -276,8 +325,9 @@ def respond_swap(s: Session, day: dt.date | None = None, *, request_id: int | No
     write = _send(s, Write(summary, "POST", path, {"id": request.id}), confirm)
     if write.sent:
         day_of = min(x.begin for x in (request.offered, request.wanted) if x).date()
-        after = [r for r in swap_requests(s, day_of, day_of + dt.timedelta(days=1))
-                 if r.id == request.id]
+        after = [
+            r for r in swap_requests(s, day_of, day_of + dt.timedelta(days=1)) if r.id == request.id
+        ]
         write.after = [f"Status now: {after[0].status}" if after else "Status now: (not listed)"]
     return write
 
@@ -288,17 +338,22 @@ def leave_types(s: Session) -> list[dict]:
 
 def leaves(s: Session, start: dt.date, end: dt.date | None = None) -> list[dict]:
     end = end or start
-    raw = s.get(f"/api/v2/employees/{s.employee_id}/requests/leaves",
-                **{"from": dates.at(start).isoformat(),
-                   "until": dates.at(end + dt.timedelta(days=1)).isoformat()})
+    raw = s.get(
+        f"/api/v2/employees/{s.employee_id}/requests/leaves",
+        **{
+            "from": dates.at(start).isoformat(),
+            "until": dates.at(end + dt.timedelta(days=1)).isoformat(),
+        },
+    )
     names = {t["id"]: t["name"] for t in leave_types(s)}
     for leave in raw["leaveRequests"]:
         leave["leaveTypeName"] = names.get(leave["leaveTypeId"], str(leave["leaveTypeId"]))
     return sorted(raw["leaveRequests"], key=lambda r: r["fromDateTime"])
 
 
-def leave_period(start: str, end: str | None = None, *,
-                 now: dt.date | None = None) -> tuple[dt.datetime, dt.datetime, str]:
+def leave_period(
+    start: str, end: str | None = None, *, now: dt.date | None = None
+) -> tuple[dt.datetime, dt.datetime, str]:
     """Turns the user's from/to into the API's (from, to, duration).
 
     Whole days run from 00:00 to 00:00 the day after the last, which is what the
@@ -324,36 +379,55 @@ def leave_period(start: str, end: str | None = None, *,
     if last == first and end_time <= start_time:
         finish = dates.at(first + dt.timedelta(days=1), end_time)
     if not begin < finish <= begin + dt.timedelta(days=1):
-        raise OrtecError("part of a day must end within 24 hours of its start; "
-                         "use whole dates for several days")
+        raise OrtecError(
+            "part of a day must end within 24 hours of its start; use whole dates for several days"
+        )
     return begin, finish, "PartOfADay"
 
 
-def request_leave(s: Session, start: str, end: str | None = None, *, leave_type: str | None = None,
-                  remark: str = "", confirm: bool = False) -> Write:
+def request_leave(
+    s: Session,
+    start: str,
+    end: str | None = None,
+    *,
+    leave_type: str | None = None,
+    remark: str = "",
+    confirm: bool = False,
+) -> Write:
     begin, finish, duration = leave_period(start, end)
     types = leave_types(s)
     if leave_type:
-        types = [t for t in types
-                 if leave_type == str(t["id"]) or leave_type.lower() in t["name"].lower()]
+        types = [
+            t
+            for t in types
+            if leave_type == str(t["id"]) or leave_type.lower() in t["name"].lower()
+        ]
         if len(types) != 1:
-            raise OrtecError(f"leave type {leave_type!r} matches {len(types)} types; "
-                             "run leave-types to list them")
+            raise OrtecError(
+                f"leave type {leave_type!r} matches {len(types)} types; "
+                "run leave-types to list them"
+            )
     if not types:
         raise OrtecError("this account has no leave types")
     kind = types[0]
 
-    body = {"employeeId": s.employee_id, "leaveTypeId": kind["id"],
-            "fromDateTime": begin.isoformat(), "toDateTime": finish.isoformat(),
-            "duration": duration, "remarks": remark}
+    body = {
+        "employeeId": s.employee_id,
+        "leaveTypeId": kind["id"],
+        "fromDateTime": begin.isoformat(),
+        "toDateTime": finish.isoformat(),
+        "duration": duration,
+        "remarks": remark,
+    }
     summary = [f"{kind['name']}: {render.period_line(begin, finish, duration)}"]
     if remark:
         summary.append(f"Remark: {remark}")
     write = Write(summary, "POST", "/api/v2/requests/leaves", body)
     if confirm:
-        check = s.post("/api/v2/requests/leaves/check-balance",
-                       {k: body[k] for k in ("employeeId", "leaveTypeId", "fromDateTime",
-                                             "toDateTime")})
+        check = s.post(
+            "/api/v2/requests/leaves/check-balance",
+            {k: body[k] for k in ("employeeId", "leaveTypeId", "fromDateTime", "toDateTime")},
+        )
         if not check.get("isOk"):
             raise OrtecError(f"balance check refused this leave: {check.get('details') or '?'}")
     return _send(s, write, confirm)
@@ -363,8 +437,12 @@ def cancel_leave(s: Session, leave_id: int, *, confirm: bool = False) -> Write:
     leave = _pending(leaves, s, leave_id, "leave request")
     begin = dt.datetime.fromisoformat(leave["fromDateTime"])
     finish = dt.datetime.fromisoformat(leave["toDateTime"])
-    summary = [(f"Cancel leave request {leave_id}: {leave['leaveTypeName']}, "
-                f"{render.period_line(begin, finish, leave['duration'])}")]
+    summary = [
+        (
+            f"Cancel leave request {leave_id}: {leave['leaveTypeName']}, "
+            f"{render.period_line(begin, finish, leave['duration'])}"
+        )
+    ]
     path = f"/api/v2/employees/{s.employee_id}/requests/leaves/{leave_id}"
     return _send(s, Write(summary, "DELETE", path, {}), confirm)
 
@@ -376,8 +454,9 @@ def cancel_preference(s: Session, preference_id: int, *, confirm: bool = False) 
     return _send(s, Write(summary, "DELETE", path, {}), confirm)
 
 
-def cancel_swap(s: Session, day: dt.date | None = None, *, request_id: int | None = None,
-                confirm: bool = False) -> Write:
+def cancel_swap(
+    s: Session, day: dt.date | None = None, *, request_id: int | None = None, confirm: bool = False
+) -> Write:
     request = _open_request(s, day, request_id, incoming=False)
     summary = [f"Cancel swap request {request.id} to {request.colleague.name}"]
     if request.offered:
@@ -391,18 +470,23 @@ def _pending(listing, s: Session, wanted: int, what: str) -> dict:
     """The web app lets the user delete a leave request or work preference only
     while a planner has not handled it yet."""
     today = dates.today()
-    found = [r for r in listing(s, today - dt.timedelta(days=31), today + dt.timedelta(days=366))
-             if r["id"] == wanted]
+    found = [
+        r
+        for r in listing(s, today - dt.timedelta(days=31), today + dt.timedelta(days=366))
+        if r["id"] == wanted
+    ]
     if not found:
         raise OrtecError(f"no {what} {wanted} from a month ago to a year ahead")
     if found[0]["_status"] != "Pending":
-        raise OrtecError(f"{what} {wanted} is {found[0]['_status']}; only a pending one "
-                         "can be cancelled")
+        raise OrtecError(
+            f"{what} {wanted} is {found[0]['_status']}; only a pending one can be cancelled"
+        )
     return found[0]
 
 
-def _open_request(s: Session, day: dt.date | None, request_id: int | None, *,
-                  incoming: bool) -> SwapRequest:
+def _open_request(
+    s: Session, day: dt.date | None, request_id: int | None, *, incoming: bool
+) -> SwapRequest:
     """The one Open swap request matching the date and/or id: received to answer
     it, sent to cancel it, as the web app allows."""
     if day is None and request_id is None:
@@ -419,8 +503,10 @@ def _open_request(s: Session, day: dt.date | None, request_id: int | None, *,
         where = f"on {day.isoformat()}" if day else f"with id {request_id}"
         direction = "incoming" if incoming else "outgoing"
         others = "".join(f"\n  - {render.request_line(r)}" for r in found)
-        raise OrtecError(f"no open {direction} swap request {where}"
-                         + (f"; found only:{others}" if others else ""))
+        raise OrtecError(
+            f"no open {direction} swap request {where}"
+            + (f"; found only:{others}" if others else "")
+        )
     if len(matches) > 1:
         options = "\n".join(f"  - {render.request_line(r)}" for r in matches)
         raise OrtecError(f"several open requests match; pick one by id:\n{options}")
@@ -429,19 +515,35 @@ def _open_request(s: Session, day: dt.date | None, request_id: int | None, *,
 
 def work_preferences(s: Session, start: dt.date, end: dt.date | None = None) -> list[dict]:
     end = end or start
-    raw = s.get(f"/api/v2/employees/{s.employee_id}/requests/work-preferences",
-                **{"from": dates.at(start).isoformat(),
-                   "until": dates.at(end + dt.timedelta(days=1)).isoformat()})
+    raw = s.get(
+        f"/api/v2/employees/{s.employee_id}/requests/work-preferences",
+        **{
+            "from": dates.at(start).isoformat(),
+            "until": dates.at(end + dt.timedelta(days=1)).isoformat(),
+        },
+    )
     return sorted(raw["workPreferences"], key=lambda r: r["fromDateTime"])
 
 
-def request_work_preference(s: Session, start: str, end: str | None = None, *, work: bool,
-                            remark: str = "", confirm: bool = False) -> Write:
+def request_work_preference(
+    s: Session,
+    start: str,
+    end: str | None = None,
+    *,
+    work: bool,
+    remark: str = "",
+    confirm: bool = False,
+) -> Write:
     """A one-off "Tijdsduur" preference: the app's "Nieuwe werkvoorkeur" form."""
     begin, finish, duration = leave_period(start, end)
-    body = {"employeeId": s.employee_id, "type": "Interval",
-            "fromDateTime": begin.isoformat(), "toDateTime": finish.isoformat(),
-            "remarks": remark, "isWorkPreference": work}
+    body = {
+        "employeeId": s.employee_id,
+        "type": "Interval",
+        "fromDateTime": begin.isoformat(),
+        "toDateTime": finish.isoformat(),
+        "remarks": remark,
+        "isWorkPreference": work,
+    }
     summary = [f"{render.preference_kind(work)}: {render.period_line(begin, finish, duration)}"]
     if remark:
         summary.append(f"Remark: {remark}")
@@ -462,12 +564,15 @@ def _pick_shift(mine: list[Shift], wanted: str | None, day: dt.date) -> Shift:
     if wanted:
         mine = [m for m in mine if _matches_shift(m, wanted)]
     if not mine:
-        raise OrtecError(f"you have no shift on {day.isoformat()}"
-                         + (f" matching {wanted!r}" if wanted else ""))
+        raise OrtecError(
+            f"you have no shift on {day.isoformat()}" + (f" matching {wanted!r}" if wanted else "")
+        )
     if len(mine) > 1:
         options = "\n".join(f"  - {render.shift_line(m)}" for m in mine)
-        raise OrtecError(f"you have several shifts on {day.isoformat()}; "
-                         f"pick one by id or start time:\n{options}")
+        raise OrtecError(
+            f"you have several shifts on {day.isoformat()}; "
+            f"pick one by id or start time:\n{options}"
+        )
     return mine[0]
 
 

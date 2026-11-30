@@ -35,8 +35,9 @@ colleague's name or id. To answer "do I have swap requests": swap_requests.
 """
 
 READ = ToolAnnotations(readOnlyHint=True, openWorldHint=True)
-WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False,
-                        openWorldHint=True)
+WRITE = ToolAnnotations(
+    readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True
+)
 
 server = MCPServer("ortec", instructions=INSTRUCTIONS)
 
@@ -82,8 +83,9 @@ def swap_requests(start: str | None = None, end: str | None = None) -> str:
 
 
 @tool(READ)
-def swap_candidates(date: str, give_away: bool = False, their_date: str | None = None,
-                    shift: str | None = None) -> str:
+def swap_candidates(
+    date: str, give_away: bool = False, their_date: str | None = None, shift: str | None = None
+) -> str:
     """Who can swap with the user's shift on `date`, and which of their shifts.
 
     give_away: list who can take the shift over instead (the user gets no shift back).
@@ -92,15 +94,26 @@ def swap_candidates(date: str, give_away: bool = False, their_date: str | None =
     """
     day = dates.parse_date(date)
     found = actions.swap_candidates(
-        session(), day, give_away=give_away,
-        their_day=dates.parse_date(their_date) if their_date else None, shift=shift)
+        session(),
+        day,
+        give_away=give_away,
+        their_day=dates.parse_date(their_date) if their_date else None,
+        shift=shift,
+    )
     return render.swap_candidates(found, day, give_away)
 
 
 @tool(WRITE)
-def request_swap(date: str, colleague: str, give_away: bool = False,
-                 their_date: str | None = None, their_shift: str | None = None,
-                 shift: str | None = None, remark: str = "", confirm: bool = False) -> str:
+def request_swap(
+    date: str,
+    colleague: str,
+    give_away: bool = False,
+    their_date: str | None = None,
+    their_shift: str | None = None,
+    shift: str | None = None,
+    remark: str = "",
+    confirm: bool = False,
+) -> str:
     """Ask a colleague to swap the user's shift on `date` (or take it over).
 
     colleague: their name (or part of it) or employee id, as swap_candidates lists them.
@@ -110,25 +123,45 @@ def request_swap(date: str, colleague: str, give_away: bool = False,
     shift: the user's shift id or start time, if they have several that day.
     confirm: false returns a preview and sends nothing; true sends it.
     """
-    return render.write(actions.request_swap(
-        session(), dates.parse_date(date), colleague, shift=shift, their_shift=their_shift,
-        their_day=dates.parse_date(their_date) if their_date else None,
-        give_away=give_away, remark=remark, confirm=confirm), CONFIRM_HINT)
+    return render.write(
+        actions.request_swap(
+            session(),
+            dates.parse_date(date),
+            colleague,
+            shift=shift,
+            their_shift=their_shift,
+            their_day=dates.parse_date(their_date) if their_date else None,
+            give_away=give_away,
+            remark=remark,
+            confirm=confirm,
+        ),
+        CONFIRM_HINT,
+    )
 
 
 @tool(WRITE)
-def respond_to_swap(date: str | None = None, request_id: int | None = None,
-                    decision: Literal["accept", "decline"] = "accept",
-                    confirm: bool = False) -> str:
+def respond_to_swap(
+    date: str | None = None,
+    request_id: int | None = None,
+    decision: Literal["accept", "decline"] = "accept",
+    confirm: bool = False,
+) -> str:
     """Accept or decline an open swap request a colleague sent the user.
 
     date: a date either shift of the request is on. request_id: the request's id
     (from swap_requests); needed when several requests match the date.
     confirm: false returns a preview and sends nothing; true sends it.
     """
-    return render.write(actions.respond_swap(
-        session(), dates.parse_date(date) if date else None, request_id=request_id,
-        decline=decision == "decline", confirm=confirm), CONFIRM_HINT)
+    return render.write(
+        actions.respond_swap(
+            session(),
+            dates.parse_date(date) if date else None,
+            request_id=request_id,
+            decline=decision == "decline",
+            confirm=confirm,
+        ),
+        CONFIRM_HINT,
+    )
 
 
 @tool(READ)
@@ -137,8 +170,9 @@ def working_with(start: str | None = None, end: str | None = None) -> str:
     day. Neither: the 7 days from tomorrow. Shows the colleagues the swap screen
     lists for the user's own shift, so it can miss people; refuses days the user is
     off, and today, whose shifts can no longer be swapped."""
-    first, last = dates.span(start, end, actions.DEFAULT_DAYS["working-with"],
-                             first=dates.tomorrow())
+    first, last = dates.span(
+        start, end, actions.DEFAULT_DAYS["working-with"], first=dates.tomorrow()
+    )
     return render.working_with(actions.working_with(session(), first, last), first, last)
 
 
@@ -157,8 +191,13 @@ def leave_requests(start: str | None = None, end: str | None = None) -> str:
 
 
 @tool(WRITE)
-def request_leave(start: str, end: str | None = None, leave_type: str | None = None,
-                  remark: str = "", confirm: bool = False) -> str:
+def request_leave(
+    start: str,
+    end: str | None = None,
+    leave_type: str | None = None,
+    remark: str = "",
+    confirm: bool = False,
+) -> str:
     """Request time off.
 
     Whole days: start = first day, end = last day (omit for one day).
@@ -166,8 +205,12 @@ def request_leave(start: str, end: str | None = None, leave_type: str | None = N
     leave_type: name or id from leave_types; default is the first type (usually Vakantie).
     confirm: false returns a preview and sends nothing; true checks the balance and sends it.
     """
-    return render.write(actions.request_leave(
-        session(), start, end, leave_type=leave_type, remark=remark, confirm=confirm), CONFIRM_HINT)
+    return render.write(
+        actions.request_leave(
+            session(), start, end, leave_type=leave_type, remark=remark, confirm=confirm
+        ),
+        CONFIRM_HINT,
+    )
 
 
 @tool(WRITE)
@@ -176,8 +219,7 @@ def cancel_leave(leave_id: int, confirm: bool = False) -> str:
 
     confirm: false returns a preview and sends nothing; true cancels it.
     """
-    return render.write(actions.cancel_leave(session(), leave_id, confirm=confirm),
-                        CONFIRM_HINT)
+    return render.write(actions.cancel_leave(session(), leave_id, confirm=confirm), CONFIRM_HINT)
 
 
 @tool(READ)
@@ -185,13 +227,13 @@ def work_preferences(start: str | None = None, end: str | None = None) -> str:
     """The user's work preferences (werkvoorkeuren) and their status, from `start`
     to `end` inclusive. Only `start`: that day. Neither: the next 90 days."""
     first, last = dates.span(start, end, actions.DEFAULT_DAYS["preferences"])
-    return render.work_preferences(actions.work_preferences(session(), first, last),
-                                   first, last)
+    return render.work_preferences(actions.work_preferences(session(), first, last), first, last)
 
 
 @tool(WRITE)
-def request_work_preference(start: str, work: bool, end: str | None = None, remark: str = "",
-                            confirm: bool = False) -> str:
+def request_work_preference(
+    start: str, work: bool, end: str | None = None, remark: str = "", confirm: bool = False
+) -> str:
     """Enter a work preference (werkvoorkeur): a time the user does or does not
     want to work. This is not leave; use request_leave for time off.
 
@@ -200,8 +242,12 @@ def request_work_preference(start: str, work: bool, end: str | None = None, rema
     Part of a day: start = "YYYY-MM-DD HH:MM", end = "HH:MM" ("00:00" = end of that day).
     confirm: false returns a preview and sends nothing; true sends it.
     """
-    return render.write(actions.request_work_preference(
-        session(), start, end, work=work, remark=remark, confirm=confirm), CONFIRM_HINT)
+    return render.write(
+        actions.request_work_preference(
+            session(), start, end, work=work, remark=remark, confirm=confirm
+        ),
+        CONFIRM_HINT,
+    )
 
 
 @tool(WRITE)
@@ -211,22 +257,30 @@ def cancel_work_preference(preference_id: int, confirm: bool = False) -> str:
 
     confirm: false returns a preview and sends nothing; true cancels it.
     """
-    return render.write(actions.cancel_preference(session(), preference_id, confirm=confirm),
-                        CONFIRM_HINT)
+    return render.write(
+        actions.cancel_preference(session(), preference_id, confirm=confirm), CONFIRM_HINT
+    )
 
 
 @tool(WRITE)
-def cancel_swap(date: str | None = None, request_id: int | None = None,
-                confirm: bool = False) -> str:
+def cancel_swap(
+    date: str | None = None, request_id: int | None = None, confirm: bool = False
+) -> str:
     """Cancel a swap request the user sent, while it is still open.
 
     date: a date either shift of the request is on. request_id: the request's id
     (from swap_requests); needed when several requests match the date.
     confirm: false returns a preview and sends nothing; true cancels it.
     """
-    return render.write(actions.cancel_swap(
-        session(), dates.parse_date(date) if date else None, request_id=request_id,
-        confirm=confirm), CONFIRM_HINT)
+    return render.write(
+        actions.cancel_swap(
+            session(),
+            dates.parse_date(date) if date else None,
+            request_id=request_id,
+            confirm=confirm,
+        ),
+        CONFIRM_HINT,
+    )
 
 
 def main(argv=None):
@@ -234,15 +288,28 @@ def main(argv=None):
     parser.add_argument("--http", action="store_true", help="serve streamable HTTP, not stdio")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--path", default=os.environ.get("ORTEC_MCP_PATH", "/mcp"),
-                        help="URL path; make it secret when exposed ($ORTEC_MCP_PATH)")
-    parser.add_argument("--allowed-host", action="append", default=[],
-                        help="public Host header to accept, e.g. behind a tunnel (repeatable)")
+    parser.add_argument(
+        "--path",
+        default=os.environ.get("ORTEC_MCP_PATH", "/mcp"),
+        help="URL path; make it secret when exposed ($ORTEC_MCP_PATH)",
+    )
+    parser.add_argument(
+        "--allowed-host",
+        action="append",
+        default=[],
+        help="public Host header to accept, e.g. behind a tunnel (repeatable)",
+    )
     args = parser.parse_args(argv)
     if not args.http:
         server.run()
         return
     security = TransportSecuritySettings(
-        allowed_hosts=[f"{args.host}:{args.port}", f"localhost:{args.port}", *args.allowed_host])
-    server.run("streamable-http", host=args.host, port=args.port,
-               streamable_http_path=args.path, transport_security=security)
+        allowed_hosts=[f"{args.host}:{args.port}", f"localhost:{args.port}", *args.allowed_host]
+    )
+    server.run(
+        "streamable-http",
+        host=args.host,
+        port=args.port,
+        streamable_http_path=args.path,
+        transport_security=security,
+    )

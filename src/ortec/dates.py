@@ -26,7 +26,7 @@ def parse_date(value: str, *, now: dt.date | None = None) -> dt.date:
         return _date_from(value, now)
     except ValueError:
         pass
-    message = (f"bad date {value!r}: expected YYYY-MM-DD, MM-DD, DD, today, tomorrow or +N")
+    message = f"bad date {value!r}: expected YYYY-MM-DD, MM-DD, DD, today, tomorrow or +N"
     try:
         message += f"; did you mean {_date_from('-'.join(reversed(value.split('-'))), now)}?"
     except ValueError:
@@ -78,8 +78,9 @@ def local(iso: str) -> dt.datetime:
     return dt.datetime.fromisoformat(iso).astimezone(TZ)
 
 
-def span(start: str | None, end: str | None, days: int, *,
-         first: dt.date | None = None) -> tuple[dt.date, dt.date]:
+def span(
+    start: str | None, end: str | None, days: int, *, first: dt.date | None = None
+) -> tuple[dt.date, dt.date]:
     """No dates: `first` (today by default) and the `days` days after it. One
     date: that day."""
     if start is None:

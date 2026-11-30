@@ -71,8 +71,12 @@ class Session:
     back to disk before the next request can need them.
     """
 
-    def __init__(self, company: str | None = None, path: Path | None = None,
-                 transport: httpx.BaseTransport | None = None):
+    def __init__(
+        self,
+        company: str | None = None,
+        path: Path | None = None,
+        transport: httpx.BaseTransport | None = None,
+    ):
         self.company = (company or company_code()).strip().upper()
         self._tenant: Tenant | None = None
         self.path = path or default_path()
@@ -167,35 +171,57 @@ class Session:
 
         response = self.http.get(f"{ess}/api/auth/authConfig", params={"magazineId": magazine_id})
         if response.is_error:
-            raise OrtecError(f"login: no ESS tenant {magazine_id} at {ess} ({response.status_code})")
+            raise OrtecError(
+                f"login: no ESS tenant {magazine_id} at {ess} ({response.status_code})"
+            )
         auth = response.json()
         auth0 = "https://" + urlparse(auth["authorizeEndpoint"]).hostname
 
-        response = self.http.get(f"{ess}/api/auth/start", params={
-            "magazine_id": magazine_id, "language": "nl", "uid": str(uuid.uuid4()),
-            "state": base64.b64encode(b"{}").decode(), "app_scheme": "web", "os_name": "web",
-        })
+        response = self.http.get(
+            f"{ess}/api/auth/start",
+            params={
+                "magazine_id": magazine_id,
+                "language": "nl",
+                "uid": str(uuid.uuid4()),
+                "state": base64.b64encode(b"{}").decode(),
+                "app_scheme": "web",
+                "os_name": "web",
+            },
+        )
         while response.is_redirect and "/auth/index.html" not in response.headers["location"]:
             response = self.http.get(urljoin(ess, response.headers["location"]))
         if not response.is_redirect:
             raise OrtecError(f"login: /api/auth/start answered {response.status_code}")
         server_state = _query(response.headers["location"])["state"]
 
-        response = self.http.get(auth["authorizeEndpoint"], params={
-            "client_id": auth["clientId"], "response_type": "code", "response_mode": "query",
-            "scope": "openid profile email offline_access", "audience": auth["audience"],
-            "redirect_uri": f"{ess}/auth/callback.html?magazineId={magazine_id}&state={server_state}",
-            "state": secrets.token_urlsafe(16), "nonce": secrets.token_urlsafe(16),
-        })
+        response = self.http.get(
+            auth["authorizeEndpoint"],
+            params={
+                "client_id": auth["clientId"],
+                "response_type": "code",
+                "response_mode": "query",
+                "scope": "openid profile email offline_access",
+                "audience": auth["audience"],
+                "redirect_uri": f"{ess}/auth/callback.html?magazineId={magazine_id}&state={server_state}",
+                "state": secrets.token_urlsafe(16),
+                "nonce": secrets.token_urlsafe(16),
+            },
+        )
         login_url = urljoin(auth0, response.headers.get("location", ""))
         ulp_state = _query(login_url).get("state")
         if not ulp_state:
             raise OrtecError(f"login: Auth0 /authorize answered {response.status_code}")
         self.http.get(login_url)
 
-        response = self.http.post(login_url, data={
-            "state": ulp_state, "username": username, "password": password, "action": "default",
-        })
+        response = self.http.post(
+            login_url,
+            data={
+                "state": ulp_state,
+                "username": username,
+                "password": password,
+                "action": "default",
+            },
+        )
         if response.status_code in (400, 401):
             raise OrtecError("login: Auth0 rejected the e-mail address or password")
         while response.is_redirect:
@@ -211,13 +237,15 @@ class Session:
         if not code:
             raise OrtecError(f"login: Auth0 redirected without a code ({_query(location)})")
 
-        response = self.http.get(f"{ess}/api/auth/callback",
-                                 params={"code": code, "state": server_state})
+        response = self.http.get(
+            f"{ess}/api/auth/callback", params={"code": code, "state": server_state}
+        )
         app = _query(response.headers.get("location", ""))
         if "code" not in app:
             raise OrtecError(f"login: /api/auth/callback answered {response.status_code}")
-        response = self.http.post(f"{ess}/api/auth/exchange",
-                                  json={"code": app["code"], "state": app["state"]})
+        response = self.http.post(
+            f"{ess}/api/auth/exchange", json={"code": app["code"], "state": app["state"]}
+        )
         if response.is_error:
             raise OrtecError(_error_message(response))
         # The exchange only sets the refresh cookie; the ess.cookie.* chunks
@@ -229,16 +257,18 @@ class Session:
     def _lookup(self) -> Tenant:
         """The app's company-code form: it answers with a redirect to the
         tenant's Auth0 login, which carries the tenant id in its path."""
-        response = self.http.post(f"{DISCOVERY}/platform-code",
-                                  data={"platformCode": self.company})
+        response = self.http.post(f"{DISCOVERY}/platform-code", data={"platformCode": self.company})
         match = re.search(r"/auth0/(\d+)/", response.headers.get("location", ""))
         if not match:
             raise OrtecError(f"unknown company code {self.company!r}")
         return Tenant(match[1])
 
     def _setup_user(self):
-        response = self.http.post(f"{self.tenant.ess}/api/setup-user", json={"language": "nl"},
-                                  headers={**HEADERS, "Authorization": f"Bearer {self.token}"})
+        response = self.http.post(
+            f"{self.tenant.ess}/api/setup-user",
+            json={"language": "nl"},
+            headers={**HEADERS, "Authorization": f"Bearer {self.token}"},
+        )
         if response.is_error:
             raise OrtecError(_error_message(response))
         metadata = response.json()["metadata"]
@@ -269,8 +299,9 @@ class Session:
         state = {
             "company": self.company,
             "tenant": [self.tenant.magazine_id, self.tenant.ess],
-            "cookies": [{"name": c.name, "value": c.value, "domain": c.domain}
-                        for c in self._ess_cookies()],
+            "cookies": [
+                {"name": c.name, "value": c.value, "domain": c.domain} for c in self._ess_cookies()
+            ],
             "token": self.token,
             "token_exp": self.token_exp,
             "identity": self.identity,
@@ -288,4 +319,6 @@ def _error_message(response: httpx.Response) -> str:
         message = response.json().get("message")
     except (ValueError, AttributeError):
         message = response.text.strip()
-    return f"{response.request.method} {response.request.url.path}: {response.status_code} {message}"
+    return (
+        f"{response.request.method} {response.request.url.path}: {response.status_code} {message}"
+    )

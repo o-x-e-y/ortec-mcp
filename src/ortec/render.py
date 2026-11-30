@@ -6,8 +6,7 @@ import re
 
 
 def shift_line(shift) -> str:
-    return (f"{shift.name} {shift.begin:%a %Y-%m-%d %H:%M}–{shift.end:%H:%M} "
-            f"(shift {shift.id})")
+    return f"{shift.name} {shift.begin:%a %Y-%m-%d %H:%M}–{shift.end:%H:%M} (shift {shift.id})"
 
 
 def candidate_line(c) -> str:
@@ -55,13 +54,17 @@ def swap_requests(found, start: dt.date, end: dt.date) -> str:
 
 def _request_block(r) -> str:
     if r.incoming:
-        lines = [f"- **{r.id}** from {r.requester.name} — {r.status}",
-                 f"  - you get: {shift_line(r.offered) if r.offered else 'nothing'}",
-                 f"  - you give: {shift_line(r.wanted) if r.wanted else 'nothing'}"]
+        lines = [
+            f"- **{r.id}** from {r.requester.name} — {r.status}",
+            f"  - you get: {shift_line(r.offered) if r.offered else 'nothing'}",
+            f"  - you give: {shift_line(r.wanted) if r.wanted else 'nothing'}",
+        ]
     else:
-        lines = [f"- **{r.id}** to {r.colleague.name} — {r.status}",
-                 f"  - you give: {shift_line(r.offered) if r.offered else 'nothing'}",
-                 f"  - you get: {shift_line(r.wanted) if r.wanted else 'nothing'}"]
+        lines = [
+            f"- **{r.id}** to {r.colleague.name} — {r.status}",
+            f"  - you give: {shift_line(r.offered) if r.offered else 'nothing'}",
+            f"  - you get: {shift_line(r.wanted) if r.wanted else 'nothing'}",
+        ]
     if r.remark:
         lines.append(f"  - remark: {r.remark}")
     return "\n".join(lines)
@@ -91,8 +94,10 @@ def leaves(found, start: dt.date, end: dt.date) -> str:
     for leave in found:
         begin = dt.datetime.fromisoformat(leave["fromDateTime"])
         finish = dt.datetime.fromisoformat(leave["toDateTime"])
-        out.append(f"- **{leave['id']}** {leave['leaveTypeName']}: "
-                   f"{period_line(begin, finish, leave['duration'])} — {leave['_status']}")
+        out.append(
+            f"- **{leave['id']}** {leave['leaveTypeName']}: "
+            f"{period_line(begin, finish, leave['duration'])} — {leave['_status']}"
+        )
         if leave.get("_declineReason"):
             out.append(f"  - reason: {leave['_declineReason']}")
         if leave.get("remarks"):
@@ -148,8 +153,10 @@ def span(start: dt.date, end: dt.date) -> str:
 
 
 WORKING_WITH_MARKER = "ortec working-with"
-INCOMPLETE = ("Incomplete: you have a swap request pending on this shift, which hides "
-              "colleagues until it is settled.")
+INCOMPLETE = (
+    "Incomplete: you have a swap request pending on this shift, which hides "
+    "colleagues until it is settled."
+)
 
 
 def working_with(found, start: dt.date, end: dt.date) -> str:
@@ -175,20 +182,26 @@ def working_with_json(found, now: dt.datetime) -> str:
         lines += _working_lines(d) or ["Nobody listed."]
         if d.incomplete:
             lines += ["", INCOMPLETE]
-        lines += ["", "Only colleagues you could swap with show up.",
-                  f"{WORKING_WITH_MARKER} · updated {now:%Y-%m-%d %H:%M}"]
-        days.append({
-            "date": d.day.isoformat(),
-            "title": "Working with " + (", ".join(names) if names else "nobody listed"),
-            "description": "\n".join(lines),
-            "incomplete": d.incomplete,
-        })
-    return json.dumps({"marker": WORKING_WITH_MARKER, "days": days}, indent=2,
-                      ensure_ascii=False)
+        lines += [
+            "",
+            "Only colleagues you could swap with show up.",
+            f"{WORKING_WITH_MARKER} · updated {now:%Y-%m-%d %H:%M}",
+        ]
+        days.append(
+            {
+                "date": d.day.isoformat(),
+                "title": "Working with " + (", ".join(names) if names else "nobody listed"),
+                "description": "\n".join(lines),
+                "incomplete": d.incomplete,
+            }
+        )
+    return json.dumps({"marker": WORKING_WITH_MARKER, "days": days}, indent=2, ensure_ascii=False)
 
 
-_LINE = re.compile(r"^(\d{2}:\d{2})–(\d{2}:\d{2}) (.+?): (.+?)"
-                   r"(?: \(last seen (\d{4}-\d{2}-\d{2})\))?$")
+_LINE = re.compile(
+    r"^(\d{2}:\d{2})–(\d{2}:\d{2}) (.+?): (.+?)"
+    r"(?: \(last seen (\d{4}-\d{2}-\d{2})\))?$"
+)
 
 
 def _working_lines(d) -> list[str]:

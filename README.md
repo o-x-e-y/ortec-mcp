@@ -1,8 +1,12 @@
 # ortec
 
-A CLI and an MCP server for ORTEC Employee Self Service
-(`workforce-ess.ortecapps.com`): your shifts, shift swaps, time off and work preferences, without
-the web app.
+**ORTEC Employee Self Service from your terminal, or your AI assistant.** If
+your employer plans your shifts in ORTEC ESS (`workforce-ess.ortecapps.com`),
+`ortec` shows your roster and who you work with. It finds colleagues who can
+take a shift and sends swap requests, leave requests, work preferences and
+open-shift picks. Every write is a preview until you add `--yes`. It also runs
+as an MCP server, so Claude or another assistant can check your roster and
+draft a swap for you to confirm.
 
 ```sh
 ortec shifts                              # next two weeks

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "ortec-cli"
 version = "0.1.0"
-description = "CLI and MCP server for ORTEC Employee Self Service: shifts, swaps and leave"
+description = "ORTEC Employee Self Service from the terminal or an AI assistant: shifts, swaps, leave and open shifts"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
