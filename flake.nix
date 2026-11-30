@@ -1,5 +1,5 @@
 {
-  description = "CLI and MCP server for ORTEC Employee Self Service: shifts, swaps, leave and work preferences";
+  description = "ORTEC Employee Self Service from the terminal or an AI assistant: shifts, swaps, leave and open shifts";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
