@@ -37,7 +37,28 @@ def shifts(found, start: dt.date, end: dt.date) -> str:
     title = f"# Your shifts, {span(start, end)}"
     if not found:
         return f"{title}\n\nNo shifts."
-    return f"{title}\n\n" + "\n".join(f"- {shift_line(s)}" for s in found)
+    return f"{title}\n\n" + "\n".join(_shift_block(s) for s in found)
+
+
+def _shift_block(shift) -> str:
+    lines = [f"- {shift_line(shift)}"]
+    if shift.parts:
+        worked = _duration(p for p in shift.parts if p.working)
+        missed = ", ".join(
+            f"{p.name} {p.begin:%H:%M}–{p.end:%H:%M}" for p in shift.parts if not p.working
+        )
+        lines.append(
+            f"  - shift time {_duration([shift])}, work time {worked}"
+            + (f" ({missed})" if missed else "")
+        )
+    if shift.remark:
+        lines.append(f"  - remark: {shift.remark}")
+    return "\n".join(lines)
+
+
+def _duration(stretches) -> str:
+    minutes = round(sum(x.end.timestamp() - x.begin.timestamp() for x in stretches) / 60)
+    return f"{minutes // 60}:{minutes % 60:02}"
 
 
 def swap_requests(found, start: dt.date, end: dt.date) -> str:

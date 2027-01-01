@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from ortec import cli, server
+from ortec import cli, dates, server
 
 
 def test_cli_write_is_a_preview_without_yes(fake, capsys):
@@ -37,6 +37,18 @@ def test_cli_lists_incoming_and_outgoing(fake, capsys):
     out = capsys.readouterr().out
     assert out.index("## Incoming") < out.index("5001") < out.index("## Outgoing")
     assert out.index("## Outgoing") < out.index("5002")
+
+
+def test_only_past_shifts_show_work_time(fake, capsys, monkeypatch):
+    now = dates.dt.datetime(2026, 10, 30, 12, 0, tzinfo=dates.TZ)
+    monkeypatch.setattr(dates, "now", lambda: now)
+    assert cli.main(["shifts", "2026-10-30"], session=fake) == 0
+    assert capsys.readouterr().out.strip().splitlines()[2:] == [
+        "- Bar Fri 2026-10-30 09:00–12:00 (shift 1002)",
+        "  - shift time 3:00, work time 2:15 (Late 09:00–09:15, Left early 11:30–12:00)",
+        "  - remark: bus was late",
+        "- Desk Fri 2026-10-30 18:00–22:00 (shift 1003)",
+    ]
 
 
 @pytest.fixture

@@ -28,11 +28,23 @@ class Person:
 
 
 @dataclass(frozen=True)
+class Part:
+    """A stretch of a past shift: work, or a reason for not working."""
+
+    name: str
+    begin: dt.datetime
+    end: dt.datetime
+    working: bool
+
+
+@dataclass(frozen=True)
 class Shift:
     id: int
     name: str
     begin: dt.datetime
     end: dt.datetime
+    remark: str = ""
+    parts: tuple[Part, ...] = ()
 
     @classmethod
     def parse(cls, raw: dict | None) -> "Shift | None":
@@ -41,7 +53,8 @@ class Shift:
         name = (raw.get("Name") or (raw.get("Duty") or {}).get("Name") or "?").strip()
         begin = raw.get("BeginDateTime") or raw["BeginDate"]
         end = raw.get("EndDateTime") or raw["EndDate"]
-        return cls(raw["Id"], name, dates.local(begin), dates.local(end))
+        remark = " ".join((raw.get("Remark") or "").split())
+        return cls(raw["Id"], name, dates.local(begin), dates.local(end), remark)
 
 
 @dataclass(frozen=True)
@@ -119,6 +132,32 @@ def shifts(s: Session, start: dt.date, end: dt.date | None = None) -> list[Shift
     )
     found = [Shift.parse(r) for r in raw]
     return sorted((x for x in found if start <= x.begin.date() <= end), key=lambda x: x.begin)
+
+
+def with_parts(s: Session, found: list[Shift]) -> list[Shift]:
+    """Adds what was worked to the shifts that are over; before that, planned
+    and worked time are the same."""
+    types: dict[int, dict] = {}
+
+    def part(raw: dict) -> Part:
+        id_ = raw["ActivityTypeId"]
+        if id_ not in types:
+            types[id_] = s.get(f"/api/shifts/activity-types/{id_}")
+        return Part(
+            types[id_]["Name"].strip(),
+            dates.local(raw["BeginDateTime"]),
+            dates.local(raw["EndDateTime"]),
+            # As the web app does it: only an explicit false is not work.
+            types[id_].get("IsWorkingTime") is not False,
+        )
+
+    now = dates.now()
+    return [
+        replace(x, parts=tuple(part(p) for p in s.get(f"/api/shifts/{x.id}")["Activities"] or []))
+        if x.end <= now
+        else x
+        for x in found
+    ]
 
 
 def swap_requests(s: Session, start: dt.date, end: dt.date | None = None) -> list[SwapRequest]:

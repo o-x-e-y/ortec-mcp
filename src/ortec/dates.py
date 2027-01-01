@@ -9,8 +9,12 @@ TZ = ZoneInfo("Europe/Amsterdam")
 _MOMENT = re.compile(r"^(?P<date>\S+?)(?:[ T@](?P<time>\d{1,2}:\d{2}))?$")
 
 
+def now() -> dt.datetime:
+    return dt.datetime.now(TZ)
+
+
 def today() -> dt.date:
-    return dt.datetime.now(TZ).date()
+    return now().date()
 
 
 def tomorrow() -> dt.date:

@@ -41,6 +41,9 @@ accepted swap has no undo.
 - `/api/v2/**` needs the `ess.cookie.*` chunks as well as the bearer; without
   them it is a plain-text 401.
 - The swap list filters on either shift's date, and `untilDate` is exclusive.
+- Work time (werktijd) isn't in the shift list. It is the sum of the shift's
+  `Activities` from `/api/shifts/{id}` whose `/api/shifts/activity-types/{id}`
+  has `IsWorkingTime`; the rest are reasons such as leaving early.
 - `X-App-Timezone` changes nothing on reads. The offsets in the request bodies
   are what count, and they are always built in Europe/Amsterdam.
 

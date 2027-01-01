@@ -10,6 +10,7 @@ draft a swap for you to confirm.
 
 ```sh
 ortec shifts                              # next two weeks
+ortec shifts 2026-10-01 2026-10-28        # past shifts, with shift time and work time
 ortec swaps                               # swap requests, incoming and outgoing
 ortec swap-candidates 2026-10-28          # who can swap my shift that day
 ortec swap-request 2026-10-28 tess        # preview; add --yes to send

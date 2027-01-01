@@ -31,10 +31,11 @@ def shift(id_, name, begin, end):
     }
 
 
-def roster_shift(id_, duty, begin, end):
+def roster_shift(id_, duty, begin, end, remark=""):
     return {
         "Id": id_,
         "Name": None,
+        "Remark": remark,
         "Status": 1,
         "BeginDate": begin,
         "EndDate": end,
@@ -45,10 +46,16 @@ def roster_shift(id_, duty, begin, end):
 
 SHIFTS = [
     roster_shift(1001, "Hall", "2026-10-28T14:00:00+01:00", "2026-10-28T19:30:00+01:00"),
-    roster_shift(1002, "Bar", "2026-10-30T09:00:00+01:00", "2026-10-30T12:00:00+01:00"),
+    roster_shift(
+        1002, "Bar", "2026-10-30T09:00:00+01:00", "2026-10-30T12:00:00+01:00", "bus was\r\nlate "
+    ),
     roster_shift(1003, "Desk", "2026-10-30T18:00:00+01:00", "2026-10-30T22:00:00+01:00"),
     roster_shift(1004, "Hall", "2026-10-31T12:00:00+01:00", "2026-10-31T18:00:00+01:00"),
 ]
+
+# Shift 1002, 09:00 to 12:00: came in late, left early.
+ACTIVITIES = [(31, "09:00", "09:15"), (30, "09:15", "11:30"), (32, "11:30", "12:00")]
+ACTIVITY_TYPES = {30: ("Bar ", True), 31: ("Late", False), 32: ("Left early", False)}
 
 ANNA = person(200, "Anna", "Berg, A. van den")
 BOB = person(201, "Bob", "Smit, B.")
@@ -236,6 +243,20 @@ class FakeSession:
         match method, path:
             case "GET", "/api/shifts":
                 return SHIFTS
+            case "GET", "/api/shifts/1002":
+                return {
+                    "Activities": [
+                        {
+                            "ActivityTypeId": id_,
+                            "BeginDateTime": f"2026-10-30T{begin}:00+01:00",
+                            "EndDateTime": f"2026-10-30T{end}:00+01:00",
+                        }
+                        for id_, begin, end in ACTIVITIES
+                    ]
+                }
+            case "GET", _ if path.startswith("/api/shifts/activity-types/"):
+                name, working = ACTIVITY_TYPES[int(path.rsplit("/", 1)[1])]
+                return {"Name": name, "IsWorkingTime": working}
             case "GET", "/api/requests/100/swaps":
                 return self.swaps
             case "GET", "/api/shifts/1001/swap-candidates":

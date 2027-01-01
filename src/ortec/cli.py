@@ -22,6 +22,8 @@ here too, until a planner (or, for a swap, the colleague) has handled it.
 examples:
   ortec shifts                                  next two weeks
   ortec shifts tomorrow                         just tomorrow
+  ortec shifts 2026-10-01 2026-10-28            past shifts, with shift time (diensttijd)
+                                                and work time (werktijd)
   ortec swaps                                   swap requests, next month
   ortec swap-candidates 2026-10-28              who can swap my shift that day
   ortec swap-candidates tomorrow --give-away    who can take it over
@@ -184,7 +186,8 @@ def run(args, session: Session) -> str:
             )
         case "shifts":
             start, end = dates.span(args.start, args.end, args.days)
-            return render.shifts(actions.shifts(session, start, end), start, end)
+            found = actions.with_parts(session, actions.shifts(session, start, end))
+            return render.shifts(found, start, end)
         case "swaps":
             start, end = dates.span(args.start, args.end, args.days)
             return render.swap_requests(actions.swap_requests(session, start, end), start, end)
